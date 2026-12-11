@@ -16,86 +16,130 @@ function datosValidos({ color, modelo, ubicacion }) {
     );
 }
 
+function manejarErrores(error, res) {
+    if (error.name === 'ValidationError' ||
+        error.name === 'CastError') {
+        return res.status(400).json({
+            mensaje: 'Datos no válidos'
+        });
+    }
+
+    console.error(error);
+
+    return res.status(500).json({
+        mensaje: 'Error interno del servidor'
+    });
+}
+
 // GET: Obtener todas las bicicletas
-router.get('/', function (req, res) {
-    res.json(Bicicleta.obtenerTodas());
+router.get('/', async function (req, res) {
+    try {
+        const bicicletas = await Bicicleta.obtenerTodas();
+
+        res.status(200).json(bicicletas);
+
+    } catch (error) {
+        manejarErrores(error, res);
+    }
 });
 
 // GET: Obtener una bicicleta por ID
-router.get('/:id', function (req, res) {
-    const bicicleta = Bicicleta.buscarPorId(
-        Number(req.params.id)
-    );
+router.get('/:id', async function (req, res) {
+    try {
+        const id = Number(req.params.id);
 
-    if (!bicicleta) {
-        return res.status(404).json({
-            mensaje: 'Bicicleta no encontrada'
-        });
+        const bicicleta = await Bicicleta.buscarPorId(id);
+
+        if (!bicicleta) {
+            return res.status(404).json({
+                mensaje: 'Bicicleta no encontrada'
+            });
+        }
+
+        res.status(200).json(bicicleta);
+
+    } catch (error) {
+        manejarErrores(error, res);
     }
-
-    res.json(bicicleta);
 });
 
-// POST: Crear una bicicleta
-router.post('/', function (req, res) {
-    const { color, modelo, ubicacion } = req.body || {};
+// POST: Agregar una bicicleta
+router.post('/', async function (req, res) {
+    try {
+        const { color, modelo, ubicacion } = req.body || {};
 
-    if (!datosValidos({ color, modelo, ubicacion })) {
-        return res.status(400).json({
-            mensaje: 'Los datos de la bicicleta no son válidos'
-        });
+        if (!datosValidos({ color, modelo, ubicacion })) {
+            return res.status(400).json({
+                mensaje: 'Los datos de la bicicleta no son válidos'
+            });
+        }
+
+        const bicicleta = await Bicicleta.agregar(
+            color,
+            modelo,
+            ubicacion
+        );
+
+        res.status(201).json(bicicleta);
+
+    } catch (error) {
+        manejarErrores(error, res);
     }
-
-    const bicicleta = Bicicleta.agregar(
-        color,
-        modelo,
-        ubicacion
-    );
-
-    res.status(201).json(bicicleta);
 });
 
 // PUT: Actualizar una bicicleta
-router.put('/:id', function (req, res) {
-    const { color, modelo, ubicacion } = req.body || {};
+router.put('/:id', async function (req, res) {
+    try {
+        const id = Number(req.params.id);
 
-    if (!datosValidos({ color, modelo, ubicacion })) {
-        return res.status(400).json({
-            mensaje: 'Los datos de la bicicleta no son válidos'
-        });
+        const { color, modelo, ubicacion } = req.body || {};
+
+        if (!datosValidos({ color, modelo, ubicacion })) {
+            return res.status(400).json({
+                mensaje: 'Los datos de la bicicleta no son válidos'
+            });
+        }
+
+        const bicicleta = await Bicicleta.actualizar(
+            id,
+            color,
+            modelo,
+            ubicacion
+        );
+
+        if (!bicicleta) {
+            return res.status(404).json({
+                mensaje: 'Bicicleta no encontrada'
+            });
+        }
+
+        res.status(200).json(bicicleta);
+
+    } catch (error) {
+        manejarErrores(error, res);
     }
-
-    const bicicleta = Bicicleta.actualizar(
-        Number(req.params.id),
-        color,
-        modelo,
-        ubicacion
-    );
-
-    if (!bicicleta) {
-        return res.status(404).json({
-            mensaje: 'Bicicleta no encontrada'
-        });
-    }
-
-    res.json(bicicleta);
 });
 
 // DELETE: Eliminar una bicicleta
-router.delete('/:id', function (req, res) {
-    const eliminada = Bicicleta.eliminar(
-        Number(req.params.id)
-    );
+router.delete('/:id', async function (req, res) {
+    try {
+        const id = Number(req.params.id);
 
-    if (!eliminada) {
-        return res.status(404).json({
-            mensaje: 'Bicicleta no encontrada'
+        const eliminada = await Bicicleta.eliminar(id);
+
+        if (!eliminada) {
+            return res.status(404).json({
+                mensaje: 'Bicicleta no encontrada'
+            });
+        }
+
+        res.status(200).json({
+            mensaje: 'Bicicleta eliminada correctamente'
         });
-    }
 
-    res.json({
-        mensaje: 'Bicicleta eliminada correctamente'
-    });
+    } catch (error) {
+        manejarErrores(error, res);
+    }
 });
 
 module.exports = router;

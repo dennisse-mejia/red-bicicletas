@@ -1,76 +1,119 @@
-class Bicicleta {
-    constructor(id, color, modelo, ubicacion) {
-        this.id = id;
-        this.color = color;
-        this.modelo = modelo;
-        this.ubicacion = ubicacion;
-    }
+const mongoose = require('mongoose');
 
-    static obtenerTodas() {
-        return Bicicleta.allBicis;
-    }
-
-    static buscarPorId(id) {
-        return Bicicleta.allBicis.find(
-            bicicleta => bicicleta.id === id
-        );
-    }
-
-    static agregar(color, modelo, ubicacion) {
-        const bicicleta = new Bicicleta(
-            Bicicleta.siguienteId++,
-            color,
-            modelo,
-            ubicacion
-        );
-
-        Bicicleta.allBicis.push(bicicleta);
-
-        return bicicleta;
-    }
-
-    static actualizar(id, color, modelo, ubicacion) {
-        const bicicleta = Bicicleta.buscarPorId(id);
-
-        if (!bicicleta) {
-            return null;
+const bicicletaSchema = new mongoose.Schema({
+    id: {
+        type: Number,
+        required: true,
+        unique: true
+    },
+    color: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    modelo: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    ubicacion: {
+        type: [Number],
+        required: true,
+        validate: {
+            validator: function (valor) {
+                return (
+                    Array.isArray(valor) &&
+                    valor.length === 2 &&
+                    valor.every(Number.isFinite) &&
+                    Math.abs(valor[0]) <= 90 &&
+                    Math.abs(valor[1]) <= 180
+                );
+            },
+            message: 'Las coordenadas no son válidas'
         }
-
-        bicicleta.color = color;
-        bicicleta.modelo = modelo;
-        bicicleta.ubicacion = ubicacion;
-
-        return bicicleta;
     }
+}, {
+    collection: 'bicicletas',
+    versionKey: false,
+    id: false
+});
 
-    static eliminar(id) {
-        const index = Bicicleta.allBicis.findIndex(
-            bicicleta => bicicleta.id === id
-        );
+const contadorSchema = new mongoose.Schema({
+    _id: String,
+    secuencia: {
+        type: Number,
+        default: 0
+    }
+}, {
+    collection: 'contadores',
+    versionKey: false
+});
 
-        if (index === -1) {
-            return false;
+const Contador = mongoose.model('Contador', contadorSchema);
+
+// Obtener todas las bicicletas
+bicicletaSchema.statics.obtenerTodas = function () {
+    return this.find().sort({ id: 1 });
+};
+
+// Buscar una bicicleta por ID
+bicicletaSchema.statics.buscarPorId = function (id) {
+    return this.findOne({ id: id });
+};
+
+// Agregar una bicicleta
+bicicletaSchema.statics.agregar = async function (
+    color,
+    modelo,
+    ubicacion
+) {
+    const contador = await Contador.findOneAndUpdate(
+        { _id: 'bicicletas' },
+        { $inc: { secuencia: 1 } },
+        {
+            upsert: true,
+            new: true,
+            setDefaultsOnInsert: false
         }
+    );
 
-        Bicicleta.allBicis.splice(index, 1);
+    return this.create({
+        id: contador.secuencia,
+        color: color,
+        modelo: modelo,
+        ubicacion: ubicacion
+    });
+};
 
-        return true;
-    }
-}
+// Actualizar una bicicleta
+bicicletaSchema.statics.actualizar = function (
+    id,
+    color,
+    modelo,
+    ubicacion
+) {
+    return this.findOneAndUpdate(
+        { id: id },
+        {
+            color: color,
+            modelo: modelo,
+            ubicacion: ubicacion
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+};
 
-Bicicleta.allBicis = [];
-Bicicleta.siguienteId = 1;
+// Eliminar una bicicleta
+bicicletaSchema.statics.eliminar = async function (id) {
+    const resultado = await this.deleteOne({ id: id });
 
-Bicicleta.agregar(
-    'Rojo',
-    'Montaña',
-    [15.5055, -88.0255]
+    return resultado.deletedCount > 0;
+};
+
+module.exports = mongoose.model(
+    'Bicicleta',
+    bicicletaSchema
 );
-
-Bicicleta.agregar(
-    'Azul',
-    'Urbana',
-    [15.5090, -88.0290]
-);
-
-module.exports = Bicicleta;
