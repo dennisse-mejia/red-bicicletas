@@ -1,5 +1,25 @@
 extends layout
 
 block content
-  h1= title
-  p Welcome to #{title}
+  header
+    h1= title
+    p Welcome to Express
+
+  main
+    .container
+      h2 Bicicletas en San Pedro Sula
+      p Consulta la ubicación de las bicicletas disponibles.
+
+      .status
+        span#contador Cargando bicicletas...
+
+      #map
+
+      .info
+        p Selecciona un marcador para conocer los detalles de la bicicleta.
+
+  footer
+    p Proyecto desarrollado con Node.js y Express.
+
+block scripts
+  script(src="/javascripts/mapa.js")
